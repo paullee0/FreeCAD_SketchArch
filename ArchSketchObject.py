@@ -1,6 +1,6 @@
 #***************************************************************************
 #*                                                                         *
-#*   Copyright (c) 2018-25 Paul Lee <paullee0@gmail.com>                   *
+#*   Copyright (c) 2018-26 Paul Lee <paullee0@gmail.com>                   *
 #*                                                                         *
 #*   This program is free software; you can redistribute it and/or modify  *
 #*   it under the terms of the GNU Lesser General Public License (LGPL)    *
@@ -20,10 +20,12 @@
 #*                                                                         *
 #***************************************************************************
 
-import FreeCAD, FreeCADGui, Sketcher, Part, Draft, DraftVecUtils
+import FreeCAD, FreeCADGui, Sketcher, Draft
+import Part, DraftVecUtils
 import ArchWindow
 import Arch, ArchComponent, ArchWall, ArchCurtainWall
 from FreeCAD import Vector
+import DraftGeomUtils
 
 import SketchArchIcon
 import SketchArchCommands
@@ -90,6 +92,7 @@ def getSketchDefiningEdges(sketch, selected_edges=[], supported_geometry=None):
 
 
 class ArchSketchObject:
+
     def __init__(self, obj):
         #self.Type = "ArchSketchObject"
         pass
@@ -400,7 +403,7 @@ class ArchSketch(ArchSketchObject):
       if fp.DetectRoom and not fp.Shape.isNull():
 
           bb = boundBoxShape(fp, 5000)
-          skEdges, skEdgesF = getSketchEdges(fp)
+          skEdges, skEdgesF = getSketchRoomEdges(fp)
           cutEdges = selfCutEdges(skEdges)
           fragmentEdgesL = flattenEdLst(cutEdges)
           import BOPTools.SplitAPI
@@ -1053,78 +1056,40 @@ class ArchSketch(ArchSketchObject):
 
 
     def getWallBaseShapeEdgesInfo(self,fp,role='wallAxis',propSetUuid=None):
-      import DraftGeomUtils
-      edgesSortedClusters = []
-      skGeom = fp.GeometryFacadeList
-      skGeomEdges = []
-      skPlacement = fp.Placement  # Get Sketch's placement to restore later
+        import DraftGeomUtils
+        edgesSortedClusters = []
+        skGeom = fp.GeometryFacadeList
+        skGeomEdges = []
+        skPlacement = fp.Placement  # Get Sketch's placement to restore later
 
-      for i in skGeom:
-          if isinstance(i.Geometry, ArchSketch.GeomSupported):
-              wallAxisStatus = self.getEdgeTagDictSyncWallStatus(fp, tag=i.Tag,
-                                    role='wallAxis', propSetUuid=propSetUuid)
-              if wallAxisStatus:
-                  skGeomEdgesI = i.Geometry.toShape()
-                  skGeomEdges.append(skGeomEdgesI)
-      for cluster in Part.getSortedClusters(skGeomEdges):
-          clusterTransformed = []
-          for edge in cluster:
-              edge.Placement = skPlacement.multiply(edge.Placement)
-              clusterTransformed.append(edge)
-          edgesSortedClusters.append(clusterTransformed)
-      pooIds = getSketchConstraintsIDsByType(fp, 'PointOnObject')
-      if pooIds:
-          pointOnObjectInfo = getSketchConstraintsInfo(fp, idList=pooIds)
-          pointOnObject = pointOnObjectInfo[0]
-          IDsEdges = pointOnObjectInfo[3]  # sketch.Constraints[I].Second
-      else:
-          pointOnObject = None
-          IDsEdges = None
-      trimEdges = []
-      for i in pooIds:
-          ci = fp.Constraints[i]
-          ciSecond = ci.Second
-          ci2int = int(ciSecond)
-          trimShape = Part.Shape(fp.ShapeList[ci2int])
-          trimEdge = trimShape.Edges  # Only 1 edge (trimEdges reserved)
-          trimEdge[0].Placement = skPlacement.multiply(trimEdge[0].Placement)
-          e = trimEdge[0]
-          normal = DraftGeomUtils.get_shape_normal(fp.Shape)
-          if isinstance(e.Curve, (Part.Circle, Part.Ellipse)):
-              dvec = e.Vertexes[0].Point.sub(e.Curve.Center)
-          else:
-              dvec = DraftGeomUtils.vec(e).cross(normal)
-          if not DraftVecUtils.isNull(dvec):
-              dvec.normalize()
-          w = [self.getWidth(fp,None,index=ciSecond,propSetUuid=None)]
-          a = [self.getAlign(fp,None,index=ciSecond,propSetUuid=None)]
-          o = [self.getOffset(fp,None,index=ciSecond,propSetUuid=None)]
-          curAligns = a[0]
-          if curAligns == "Right":
-              dvec = dvec.negative()
-          wNe2 = DraftGeomUtils.offsetWire(trimEdge, dvec, bind=False,
-                                           occ=False, widthList=w,
-                                           offsetMode=None, alignList=a,
-                                           normal=normal,
-                                           basewireOffset=o,
-                                           wireNedge=True,
-          )
-          wNe1 = DraftGeomUtils.offsetWire(trimEdge, dvec, bind=False,
-                                           occ=False, widthList=w,
-                                           offsetMode="BasewireMode",
-                                           alignList=a,
-                                           normal=normal,
-                                           basewireOffset=o,
-                                           wireNedge=True,
-          )
-          w2 = wNe2[0]
-          w1 = wNe1[0]
-          trimEdgesI = (w2,w1)
-          trimEdges.append(trimEdgesI)
-      clEdgeSameIndex = self.clEdgeSameIndex
-      return {'wallAxis' : edgesSortedClusters,
-              'pointOnObject' : pointOnObject,
-              'trimEdges' : trimEdges}
+        for i in skGeom:
+            if isinstance(i.Geometry, ArchSketch.GeomSupported):
+                wallAxisStatus = self.getEdgeTagDictSyncWallStatus(fp,
+                    tag=i.Tag, role='wallAxis', propSetUuid=propSetUuid
+                )
+                if wallAxisStatus:
+                    skGeomEdgesI = i.Geometry.toShape()
+                    skGeomEdges.append(skGeomEdgesI)
+        for cluster in Part.getSortedClusters(skGeomEdges):
+            clusterTransformed = []
+            for edge in cluster:
+                edge.Placement = skPlacement.multiply(edge.Placement)
+                clusterTransformed.append(edge)
+            edgesSortedClusters.append(clusterTransformed)
+        pooIds = getSketchConstraintsIDsByType(fp, 'PointOnObject')
+        if pooIds:
+            pointOnObjectInfo = getSketchConstraintsInfo(fp, idList=pooIds)
+            pointOnObjContent = pointOnObjectInfo[0]
+            ci2ndLst = pointOnObjectInfo[3]  # sketch.Constraints[I].Second
+        else:
+            pointOnObjContent = None
+            ci2ndLst = None
+        trimexWallEdges = getSketchWallEdges(fp, ci2ndLst,
+                                             propSetUuid=propSetUuid)
+        clEdgeSameIndex = self.clEdgeSameIndex
+        return {'wallAxis' : edgesSortedClusters,
+                'pointOnObjContent' : pointOnObjContent,
+                'trimexWallEdges' : trimexWallEdges}
 
 
     def getStructureBaseShapeWires(self, fp, role='slab', propSetUuid=None):
@@ -4043,6 +4008,7 @@ gSkEdgePtV = getSketchEdgeOffsetPointVector
 '''--------------------- Sketch Constraints-Related -----------------------'''
 
 def getSketchConstraintsInfo(sk,idList=None,type=None):  # 'PointOnObject'
+
       if idList:
           id = idList
       elif type:
@@ -4072,6 +4038,7 @@ def getSketchConstraintsInfo(sk,idList=None,type=None):  # 'PointOnObject'
 
 
 def getSketchConstraintsIDsByType(sketch, type=None):
+
     constraintsType = ["Block", "Coincident", "DistanceX", "DistanceY",
                        "PointOnObject"]
 
@@ -4167,7 +4134,6 @@ def getSortedClEdgesOrder(skGeomEdgesSet, skGeomEdgesFullSet=None):
     clEdgePartnerIndex = []
     clEdgeSameIndex = []
     clEdgeEqualIndex = []
-
     # a flat list with above information (but just flat, not a list of lists)
     clEdgePartnerIndexFlat = []
     clEdgeSameIndexFlat = []
@@ -4177,7 +4143,6 @@ def getSortedClEdgesOrder(skGeomEdgesSet, skGeomEdgesFullSet=None):
         clEdgePartnerIndex.append([])
         clEdgeSameIndex.append([])
         clEdgeEqualIndex.append([])
-
         ''' Build the full sub-list '''
         for a in c:
             clEdgePartnerIndex[h].append(None)
@@ -4208,11 +4173,12 @@ def getSortedClEdgesOrder(skGeomEdgesSet, skGeomEdgesFullSet=None):
                 clEdgeSameIndexFlat.append(None)
             if clEdgeEqualIndex[h][i] == None:
                 clEdgeEqualIndexFlat.append(None)
+
     return (clEdgePartnerIndex, clEdgeSameIndex, clEdgeEqualIndex,
             clEdgePartnerIndexFlat, clEdgeSameIndexFlat, clEdgeEqualIndexFlat)
 
 
-def sortSketchAlign(sketch,edgeAlignList,archSketchEdges=None):
+def sortSketchAlign(sketch,edgeAlignList,archSketchEdges=None,default=None):
 
     '''
         This function is primarily to support Ordinary Sketch + Arch Wall
@@ -4226,24 +4192,29 @@ def sortSketchAlign(sketch,edgeAlignList,archSketchEdges=None):
     '''
 
     sortedIndexes = getSketchSortedClEdgesOrder(sketch, archSketchEdges)
-    alignsList = sortAlign(edgeAlignList, sortedIndexes)
+    alignsList = sortAlign(edgeAlignList, sortedIndexes,default=default)
     return alignsList
 
 
-def sortAlign(edgeAlignList, sortedIndexes):
+def sortAlign(edgeAlignList, sortedIndexes, default=None):
+
     clEdgeSameIndexFlat = sortedIndexes[4]
     alignsList = []
+    alignList = ["Left", "Right", "Center"]
+    if default not in alignList:
+        default = None
     for i in clEdgeSameIndexFlat:
         try:
             curAlign = edgeAlignList[i]
-        # if edgeAlignList does not cover the edge
         except:
-            curAlign = 'Left'  # default
+            curAlign = default
+        if curAlign and (curAlign not in alignList):
+            curAlign = None
         alignsList.append(curAlign)
     return alignsList
 
 
-def sortSketchWidth(sketch,edgeWidthList,archSketchEdges=None):
+def sortSketchWidth(sketch,edgeWidthList,archSketchEdges=None,default=None):
 
     '''
         This function is primarily to support Ordinary Sketch + Arch Wall
@@ -4257,24 +4228,26 @@ def sortSketchWidth(sketch,edgeWidthList,archSketchEdges=None):
     '''
 
     sortedIndexes = getSketchSortedClEdgesOrder(sketch, archSketchEdges)
-    widthList = sortWidth(edgeWidthList, sortedIndexes)
+    widthList = sortWidth(edgeWidthList, sortedIndexes, default=default)
     return widthList
 
 
-def sortWidth(edgeWidthList, sortedIndexes):
+def sortWidth(edgeWidthList, sortedIndexes, default=None):
+
     clEdgeSameIndexFlat = sortedIndexes[4]
     widthList = []
     for i in clEdgeSameIndexFlat:
         try:
             curWidth = edgeWidthList[i]
-        # if edgeWidthList does not cover the edge
+            if not curWidth and default:
+                curWidth = default
         except:
-            curWidth = 0  # default to be ArchWall's Offset
+            curWidth = default  # ArchWall default: Width/OverrideWidth[0]
         widthList.append(curWidth)
     return widthList
 
 
-def sortSketchOffset(sketch,edgeOffsetList,archSketchEdges=None):
+def sortSketchOffset(sketch,edgeOffsetList,archSketchEdges=None,default=None):
 
     '''
         This function is primarily to support Ordinary Sketch + Arch Wall
@@ -4287,19 +4260,24 @@ def sortSketchOffset(sketch,edgeOffsetList,archSketchEdges=None):
     '''
 
     sortedIndexes = getSketchSortedClEdgesOrder(sketch, archSketchEdges)
-    offsetList = sortOffset(edgeOffsetList, sortedIndexes)
+    offsetList = sortOffset(edgeOffsetList, sortedIndexes, default=default)
     return offsetList
 
 
-def sortOffset(edgeOffsetList, sortedIndexes):
+def sortOffset(edgeOffsetList, sortedIndexes, default=None):
+
     clEdgeSameIndexFlat = sortedIndexes[4]
     offsetList = []
     for i in clEdgeSameIndexFlat:
         try:
             curOffset = edgeOffsetList[i]
-        # if edgeOffsetList does not cover the edge
+            if not curOffset and default:  #0
+                curOffset = default
         except:
-            curOffset = 0  # default
+            if default:
+                curOffset = default
+            else:
+                curOffset = None
         offsetList.append(curOffset)
     return offsetList
 
@@ -4351,7 +4329,81 @@ def boundBoxShape(obj, enlarge=0):
     return rect
 
 
-def getSketchEdges(sk):
+def getSketchEdges(sketch,indexes):
+
+    edges = []
+    if hasattr(sketch,'ShapeList') and sketch.ShapeList:
+        useShapelist = True
+    else:
+        useShapelist = False
+    for i in indexes:
+        if useShapelist:
+            edge = Part.Shape(sketch.ShapeList[i]).Edges[0]  # Only 1 edge
+        else:
+            edge = sketch.Geometry[i].toShape()
+        edges.append(edge)
+    return edges
+
+
+def getSketchWallEdges(sk, indexes, propSetUuid=None, overrideWidth=None,
+                       overrideAlign=None, overrideOffset=None, dWidth=None,
+                       dAlign=None, dOffset=None):
+
+    if indexes:
+        axisEdges = getSketchEdges(sk, indexes)
+    else:
+        return None
+    if not axisEdges:
+        return None
+    wallEdges = []
+    skPlacement = sk.Placement  # Get Sketch's placement to restore later
+    for i, axisEdge in zip(indexes, axisEdges):
+        axisEdge.Placement = skPlacement.multiply(axisEdge.Placement)
+        normal = DraftGeomUtils.get_shape_normal(sk.Shape)
+        if isinstance(axisEdge.Curve, (Part.Circle, Part.Ellipse)):
+            dvec = axisEdge.Vertexes[0].Point.sub(axisEdge.Curve.Center)
+        else:
+            dvec = DraftGeomUtils.vec(axisEdge).cross(normal)
+        if not DraftVecUtils.isNull(dvec):
+            dvec.normalize()
+        if (hasattr(sk, "Proxy") and
+                hasattr(sk.Proxy, "getWidth") and
+                hasattr(sk.Proxy, "getAlign") and
+                hasattr(sk.Proxy, "getOffset")
+        ):
+            w = [sk.Proxy.getWidth(sk,None,index=i,propSetUuid=propSetUuid)]
+            a = [sk.Proxy.getAlign(sk,None,index=i,propSetUuid=propSetUuid)]
+            o = [sk.Proxy.getOffset(sk,None,index=i,propSetUuid=propSetUuid)]
+        else:
+            w = sortSketchWidth(sk, overrideWidth, [str(i)], dWidth)
+            a = sortSketchAlign(sk, overrideAlign, [str(i)], dAlign)
+            o = sortSketchOffset(sk, overrideOffset, [str(i)], dOffset)
+        curAligns = a[0]
+        if curAligns == "Right":
+            dvec = dvec.negative()
+        wNe2 = DraftGeomUtils.offsetWire(axisEdge, dvec, bind=False,
+                                         occ=False, widthList=w,
+                                         offsetMode=None, alignList=a,
+                                         normal=normal,
+                                         basewireOffset=o,
+                                         wireNedge=True,
+        )
+        wNe1 = DraftGeomUtils.offsetWire(axisEdge, dvec, bind=False,
+                                         occ=False, widthList=w,
+                                         offsetMode="BasewireMode",
+                                         alignList=a,
+                                         normal=normal,
+                                         basewireOffset=o,
+                                         wireNedge=True,
+        )
+        w2 = wNe2[0]
+        w1 = wNe1[0]
+        wallEdgesI = (w2,w1)
+        wallEdges.append(wallEdgesI)
+    return wallEdges
+
+
+def getSketchRoomEdges(sk):
 
     ''' return lists in lists '''
 
@@ -4396,4 +4448,3 @@ def selfCutEdges(edges):
 
 #***************************************************************************
 propertySetViews()
-# from ArchSketchObjectExt import ArchSketch  # Doesn't work
