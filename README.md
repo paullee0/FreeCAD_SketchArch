@@ -129,7 +129,17 @@ So you have just 1 simple ArchSketch, just like any architectural student start 
 ![alt text 5d](https://forum.freecad.org/download/file.php?id=320374)
 
 
-#### 6. Floor Area Calculation + Room Dimension
+#### 6. ArchWall T-Joint Support
+
+- [Feature]  ArchWall T-Joint Feature support for ArchSketch as well as ordinary Stock Sketch
+- With ArchSketch, Variant PropertySet is aware of this feature per PropertySet  (or per wall layer)
+
+In example below, 1 ArchSketch with Variant PropertySets build ArchWalls with different settings and become outer layer of the external wall segment. T-Joints observe the difference in wall layers Width, Offset, Align. 
+- See FC Forum Discussion:  https://forum.freecad.org/viewtopic.php?p=915631#p915631
+
+ <img width="1920" height="1048" alt="Screenshot From 2026-11-29 12-20-51" src="https://github.com/user-attachments/assets/9ed1070d-bdd3-4f2e-a20a-b7fd8c42a4bb" />
+
+#### 7. Floor Area Calculation + Room Dimension
 
 - [Feature] Floor Area Calculation + Room Dimension ([forum thread](https://forum.freecad.org/viewtopic.php?f=23&t=47905&start=70#p485618))
 - See above on [WIP/Proof of Concept : Parametric Attachment of Linear Dimension](https://github.com/paullee0/FreeCAD_SketchArch?tab=readme-ov-file#2-parametric-placementattachment-of-arch-objects-intuitively)
@@ -139,7 +149,7 @@ So you have just 1 simple ArchSketch, just like any architectural student start 
 
 
 
-#### 7. CellComplex Creation [Topologic]
+#### 8. CellComplex Creation [Topologic]
 ![alt text 6](https://github.com/paullee0/FreeCAD_SketchArch/blob/master/icons/CellComplex.svg)
 
 - CellComplex is a Topologic concept and object : see ([OSArch discussion - Talk on Topologic: Redefining BIM through Spatial Topology, Information, and Grammars](https://community.osarch.org/discussion/131/talk-on-topologic-redefining-bim-through-spatial-topology-information-and-grammars#latest))
@@ -154,7 +164,7 @@ So you have just 1 simple ArchSketch, just like any architectural student start 
 ![alt text 3a](https://forum.freecad.org/download/file.php?id=170538)
 
 
-#### 8. Topological Naming Tolerant
+#### 9. Topological Naming Tolerant
 
 - Progress / Status of Implementation :
   
@@ -189,7 +199,7 @@ So you have just 1 simple ArchSketch, just like any architectural student start 
 [![ Youtube Video](https://i9.ytimg.com/vi/Sqt2rezgPZk/mq2.jpg?sqp=CIzNopQG&rs=AOn4CLC1cDMCGaulTNjBOEkRnu0fJNmyKw)](https://youtu.be/Sqt2rezgPZk "Click To PLAY VIDEO - 'TopoNaming Tolerant' Feature !")
 
 
-#### 9. Voxelisation
+#### 10. Voxelisation
 ![alt text 6](https://github.com/paullee0/FreeCAD_SketchArch/blob/master/icons/Voxel.svg)
 
 
@@ -220,7 +230,7 @@ What's created ?
 <details>
   <summary>Click to expand!</summary>
   
-#### 10. Space / Room / Zone & Cell Complex Definition
+#### 11. Space / Room / Zone & Cell Complex Definition
 
 - A Space, Room or Zone could be defined right within (Arch)Sketch itself
 - Automatic identification of each enclosed area (room) defined by edges (walls)
@@ -246,7 +256,7 @@ What's created ?
   - 'Grouped' under 'ArchSpace' as well
 
 
-#### 11. More concepts of adopting ArchSketch as Building Layout Object
+#### 12. More concepts of adopting ArchSketch as Building Layout Object
 
   - Different materials for wall surface on each sides
   - Different wall joint / junction geometrical shape
